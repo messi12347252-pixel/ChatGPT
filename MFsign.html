@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>MFsign - Esign Style</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        
+        body, html {
+            width: 100%; height: 100%;
+            background-color: #f2f2f7;
+            display: flex; justify-content: center; align-items: center; overflow: hidden; 
+        }
+
+        .wrapper { position: relative; width: 100vw; height: 100vh; height: 100dvh; max-width: 1024px; background: #fff; overflow: hidden; box-shadow: 0 0 20px rgba(0,0,0,0.1); }
+
+        /* === MÀN HÌNH ĐIỀU KHOẢN LẦN ĐẦU === */
+        #tos-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #ffffff; z-index: 10000;
+            display: none; /* Mặc định ẩn, bật lên khi cần */
+            align-items: center; justify-content: center;
+        }
+        .tos-container {
+            width: 90%; max-width: 500px; max-height: 90vh;
+            background: #ffffff; border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.08); border: 1px solid #f0f0f5;
+            display: flex; flex-direction: column; padding: 20px;
+        }
+        .tos-container h2 {
+            text-align: center; font-size: 22px; font-weight: 700; margin-bottom: 15px; color: #000;
+        }
+        .tos-content {
+            flex: 1; overflow-y: auto; padding: 0 5px 15px 5px;
+            text-align: justify; font-size: 14px; line-height: 1.6; color: #333;
+            max-height: 55vh;
+        }
+        .tos-content p { margin-bottom: 12px; }
+        .tos-content h3 { margin-top: 15px; margin-bottom: 8px; font-size: 15px; color: #000; }
+        #tosAcceptBtn {
+            width: 100%; padding: 14px; border: none; border-radius: 12px;
+            background: #cce0ff; color: #fff; font-size: 17px; font-weight: 700;
+            cursor: pointer; transition: 0.3s; pointer-events: none; opacity: 0.6;
+        }
+        #tosAcceptBtn.active {
+            background: #0099ff; pointer-events: auto; opacity: 1;
+        }
+        #tosAcceptBtn:active { transform: scale(0.98); }
+
+        /* === MÀN HÌNH LOADING (SPLASH SCREEN) === */
+        #splash-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000000; /* Bắt đầu bằng nền đen */
+            z-index: 9999;
+            display: none; /* Mặc định ẩn, bật lên khi chạy */
+            flex-direction: column; align-items: center; justify-content: center;
+            transition: background-color 1.5s ease-in-out, opacity 0.5s ease;
+            opacity: 0;
+        }
+        #splash-screen.show { display: flex; opacity: 1; }
+        #splash-screen.white-bg { background: #ffffff; }
+        #splash-screen.hidden { opacity: 0; pointer-events: none; }
+        
+        .splash-gear {
+            width: 80px; height: 80px; fill: #b0b0b0;
+            opacity: 0; transition: opacity 1s ease-in-out;
+        }
+        .splash-gear.show-gear { opacity: 1; }
+        .splash-gear.spin { animation: spin 1s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        #splash-text {
+            font-size: 18px; font-weight: 600; color: #000000;
+            opacity: 0; transition: opacity 0.8s ease-in-out; margin-top: 20px;
+        }
+        #splash-screen.white-bg #splash-text { opacity: 1; }
+
+        /* === APP CHÍNH === */
+        .app-container { display: flex; flex-direction: column; height: 100%; background: #ffffff; }
+        .app-container.hidden { display: none; }
+
+        .header {
+            background: linear-gradient(135deg, #27aeff, #0099ff);
+            padding: 15px 15px 0 15px; color: #fff; flex-shrink: 0;
+        }
+        .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .header-title { font-size: 20px; font-weight: 700; }
+        .header-icons span { font-size: 20px; margin-left: 15px; cursor: pointer; }
+        
+        .tab-options { display: flex; justify-content: center; gap: 5px; padding-bottom: 10px; }
+        .tab-btn {
+            background: rgba(255,255,255,0.2); color: #fff;
+            padding: 6px 20px; border-radius: 20px; font-size: 14px; font-weight: 600; cursor: pointer;
+            transition: 0.3s; border: none;
+        }
+        .tab-btn.active { background: #fff; color: #0099ff; }
+
+        .content { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: #f7f8fa; }
+        .search-bar { padding: 10px 15px; background: #fff; border-bottom: 1px solid #e5e5ea; }
+        .search-wrap {
+            background: #f2f2f7; border-radius: 10px; padding: 8px 15px; display: flex; align-items: center; gap: 8px;
+        }
+        .search-wrap input { border: none; background: transparent; width: 100%; outline: none; font-size: 15px; }
+
+        .list-area { flex: 1; overflow-y: auto; padding: 10px 15px 20px 15px; display: flex; flex-direction: column; }
+        .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: #8e8e93; font-size: 15px; gap: 10px; }
+        .empty-state span { font-size: 40px; }
+
+        .file-list { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+        .file-item {
+            background: #fff; border-radius: 12px; padding: 12px 15px;
+            display: flex; align-items: center; gap: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            border: 1px solid #f0f0f5; cursor: pointer; transition: 0.2s;
+        }
+        .file-item:active { transform: scale(0.98); }
+        .file-img { width: 50px; height: 50px; border-radius: 10px; background: #f0f0f5; display: flex; align-items: center; justify-content: center; font-size: 24px; flex-shrink: 0; }
+        .file-item.signed .file-img { background: #e8f8ed; }
+        .file-info { flex: 1; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+        .file-name { font-weight: 600; font-size: 15px; color: #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .file-details { display: flex; gap: 8px; font-size: 12px; color: #8e8e93; align-items: center; flex-wrap: wrap;}
+        .file-status-badge { background: #34c759; color: #fff; padding: 2px 10px; border-radius: 12px; font-weight: 600; font-size: 11px; display: none; }
+        .file-status-badge.signed { display: inline-block; }
+
+        .file-actions { display: none; flex-direction: column; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #f0f0f5; width: 100%; }
+        .file-item.expanded .file-actions { display: flex; }
+        .action-row { display: flex; gap: 10px; justify-content: space-between; }
+        .action-btn { flex: 1; padding: 10px 0; border: none; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; }
+        .action-btn.sign { background: #007aff; color: white; }
+        .action-btn.delete { background: #ff3b30; color: white; }
+        .action-btn.download { background: #34c759; color: white; }
+        .action-btn:disabled { opacity: 0.4; background: #aaa; color: #fff; }
+
+        .progress-container { display: none; padding: 10px 15px; background: #fff; border-top: 1px solid #f0f0f5; }
+        .progress-wrap { width: 100%; height: 4px; background: #e5e5ea; border-radius: 4px; overflow: hidden; }
+        .progress-bar { height: 100%; width: 0%; background: #007aff; transition: width 0.1s linear; }
+        .progress-text { text-align: center; font-size: 12px; color: #8e8e93; margin-top: 4px; }
+
+        /* === BOTTOM NAV === */
+        .bottom-nav { display: flex; height: 65px; background: #fff; border-top: 1px solid #e5e5ea; flex-shrink: 0; align-items: center; justify-content: space-around; padding-bottom: 5px;}
+        .nav-item {
+            flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; transition: 0.2s; color: #8e8e93; text-decoration: none; gap: 2px;
+        }
+        .nav-item.active { color: #0099ff; }
+        .nav-item svg { width: 28px; height: 28px; fill: currentColor; }
+
+        /* === SETTING MÀN HÌNH === */
+        .settings-container { display: none; flex-direction: column; height: 100%; background: #fff; }
+        .settings-container.visible { display: flex; }
+
+        .settings-header { background: #f7f8fa; padding: 20px; text-align: center; font-size: 20px; font-weight: 700; color: #000; border-bottom: 1px solid #e5e5ea; flex-shrink: 0; }
+        .settings-content { flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto;}
+        .setting-item { display: flex; justify-content: space-between; align-items: center; padding: 15px; background: #fff; border-radius: 12px; border: 1px solid #f0f0f5; cursor: default; }
+        .setting-label { font-size: 16px; font-weight: 500; color: #000; }
+        
+        .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 24px; }
+        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: #0099ff; }
+        input:checked + .slider:before { transform: translateX(20px); }
+
+        /* Mục xóa dữ liệu */
+        .setting-item.delete-item {
+            margin-top: 15px; cursor: pointer; border: 1px solid #ff3b30;
+        }
+        .setting-item.delete-item:active { background: #fff0f0; }
+
+    </style>
+</head>
+<body>
+
+<div class="wrapper">
+    
+    <!-- ================= MÀN HÌNH ĐIỀU KHOẢN LẦN ĐẦU ================= -->
+    <div id="tos-overlay">
+        <div class="tos-container">
+            <h2>Điều khoản sử dụng</h2>
+            <div class="tos-content" id="tosContent">
+                <p>Chào mừng bạn đến với MFsign. Vui lòng đọc kỹ các điều khoản và điều kiện sau đây trước khi sử dụng ứng dụng. Bằng việc nhấn nút "Đồng ý", bạn chấp nhận bị ràng buộc bởi các điều khoản này.</p>
+                
+                <h3>1. Giới thiệu chung</h3>
+                <p>MFsign là một ứng dụng web được thiết kế để hỗ trợ người dùng quản lý, ký số (Sign) và tải xuống các tệp tin một cách tiện lợi ngay trên trình duyệt. Ứng dụng hoạt động dựa trên công nghệ Web hiện đại, không yêu cầu cài đặt phần mềm phức tạp và bảo mật tuyệt đối dữ liệu của bạn trên thiết bị.</p>
+                
+                <h3>2. Quyền sở hữu trí tuệ</h3>
+                <p>Toàn bộ mã nguồn, giao diện đồ họa, biểu tượng và nội dung hiển thị trong MFsign đều thuộc quyền sở hữu của nhóm phát triển. Người dùng không được phép sao chép, chỉnh sửa, phân phối lại hoặc sử dụng bất kỳ tài sản trí tuệ nào của ứng dụng cho các mục đích thương mại mà chưa có sự đồng ý bằng văn bản từ chúng tôi.</p>
+                
+                <h3>3. Điều khoản sử dụng dịch vụ</h3>
+                <p>Người dùng có trách nhiệm sử dụng ứng dụng đúng mục đích, không sử dụng vào các hành vi vi phạm pháp luật. Khi ký số (Sign) một file, tên file sẽ được thay đổi theo cơ chế của ứng dụng. Chúng tôi không chịu trách nhiệm pháp lý liên quan đến nội dung của các file người dùng tải lên. Mọi dữ liệu được lưu trữ trên trình duyệt của bạn (LocalStorage) nhằm mục đích đồng bộ trải nghiệm người dùng, và sẽ biến mất nếu bạn xóa lịch sử trình duyệt. Ứng dụng có quyền tạm ngưng hoặc chấm dứt dịch vụ nếu phát hiện người dùng vi phạm các nguyên tắc sử dụng.</p>
+                
+                <h3>4. Miễn trừ trách nhiệm</h3>
+                <p>MFsign được cung cấp dưới dạng "nguyên trạng" (as-is). Chúng tôi không đảm bảo rằng ứng dụng sẽ không có lỗi hoặc sẽ hoạt động liên tục không bị gián đoạn. Trong bất kỳ trường hợp nào, MFsign sẽ không chịu trách nhiệm đối với bất kỳ thiệt hại nào (bao gồm cả thiệt hại gián tiếp) phát sinh từ việc sử dụng hoặc không thể sử dụng ứng dụng, bao gồm nhưng không giới hạn ở việc mất dữ liệu người dùng.</p>
+                
+                <h3>5. Bảo mật thông tin</h3>
+                <p>Chúng tôi cam kết không thu thập bất kỳ dữ liệu cá nhân nào của người dùng. Các file bạn tải lên chỉ được xử lý tại trình duyệt (phía máy khách) và không bao giờ được gửi lên bất kỳ máy chủ lưu trữ nào khác ngoài MFsign. Chúng tôi sử dụng các tiêu chuẩn bảo mật cao nhất để đảm bảo các file không bị rò rỉ, tuy nhiên người dùng tự chịu trách nhiệm bảo mật thiết bị của mình.</p>
+                
+                <h3>6. Chấm dứt điều khoản</h3>
+                <p>Bạn có thể ngừng sử dụng MFsign bất cứ lúc nào bằng cách tắt tab hoặc xóa toàn bộ dữ liệu trình duyệt. Nhóm phát triển MFsign có quyền thay đổi, cập nhật hoặc ngừng cung cấp dịch vụ mà không cần báo trước nếu xét thấy cần thiết cho sự phát triển chung của ứng dụng.</p>
+                
+                <h3>7. Luật áp dụng và giải quyết tranh chấp</h3>
+                <p>Các điều khoản này được điều chỉnh bởi pháp luật hiện hành. Nếu có bất kỳ tranh chấp nào phát sinh, các bên sẽ cố gắng giải quyết thông qua thương lượng để đạt được sự đồng thuận chung.</p>
+                
+                <p style="margin-top: 20px; font-weight: 600; color: #000; text-align: center; opacity: 0.7;">(Vui lòng cuộn xuống dưới cùng để nhấn nút Đồng ý)</p>
+            </div>
+            <button id="tosAcceptBtn" disabled>Đồng ý</button>
+        </div>
+    </div>
+
+    <!-- ================= MÀN HÌNH LOADING (SPLASH SCREEN) ================= -->
+    <div id="splash-screen">
+        <svg class="splash-gear" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M19.14 12.94C19.18 12.64 19.2 12.33 19.2 12C19.2 11.68 19.18 11.36 19.13 11.06L21.16 9.48C21.34 9.34 21.39 9.07 21.28 8.87L19.36 5.55C19.24 5.33 18.99 5.26 18.74 5.33L16.42 6.21C15.92 5.86 15.38 5.59 14.8 5.39L14.46 2.95C14.43 2.69 14.21 2.5 13.95 2.5H10.05C9.79 2.5 9.57 2.69 9.54 2.95L9.2 5.39C8.62 5.59 8.08 5.86 7.58 6.21L5.26 5.33C5.04 5.26 4.76 5.33 4.64 5.55L2.72 8.87C2.61 9.07 2.66 9.34 2.84 9.48L4.87 11.06C4.82 11.36 4.8 11.67 4.8 12C4.8 12.33 4.82 12.64 4.87 12.94L2.84 14.52C2.66 14.66 2.61 14.93 2.72 15.13L4.64 18.45C4.76 18.67 5.01 18.74 5.26 18.67L7.58 17.79C8.08 18.14 8.62 18.41 9.2 18.61L9.54 21.05C9.57 21.31 9.79 21.5 10.05 21.5H13.95C14.21 21.5 14.43 21.31 14.46 21.05L14.8 18.61C15.38 18.41 15.92 18.14 16.42 17.79L18.74 18.67C18.99 18.74 19.24 18.67 19.36 18.45L21.28 15.13C21.39 14.93 21.34 14.66 21.16 14.52L19.14 12.94ZM12 15.5C10.07 15.5 8.5 13.93 8.5 12C8.5 10.07 10.07 8.5 12 8.5C13.93 8.5 15.5 10.07 15.5 12C15.5 13.93 13.93 15.5 12 15.5Z"/>
+        </svg>
+        <div id="splash-text"></div>
+    </div>
+
+    <!-- ================= APP CHÍNH ================= -->
+    <div class="app-container" id="appContainer">
+        <div class="header">
+            <div class="header-top">
+                <div class="header-title">MFsign</div>
+                <div class="header-icons"><span onclick="document.getElementById('fileInput').click()">＋</span></div>
+            </div>
+            <div class="tab-options">
+                <button class="tab-btn active" onclick="filterFiles('all', this)">Tất cả</button>
+                <button class="tab-btn" onclick="filterFiles('signed', this)">Đã ký</button>
+                <button class="tab-btn" onclick="filterFiles('unsigned', this)">Chưa ký</button>
+            </div>
+        </div>
+
+        <div class="content">
+            <div class="search-bar">
+                <div class="search-wrap"><span>🔍</span><input type="text" id="searchInput" placeholder="Tìm kiếm..." oninput="renderFiles()"></div>
+            </div>
+
+            <div class="list-area">
+                <div class="empty-state" id="emptyState"><span>📂</span><div>Chưa có file nào</div></div>
+                <div class="file-list" id="fileList"></div>
+            </div>
+
+            <div class="progress-container" id="progressContainer">
+                <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+                <div class="progress-text" id="progressText">0%</div>
+            </div>
+        </div>
+
+        <input type="file" id="fileInput" multiple style="display:none;">
+
+        <!-- Bottom Nav App -->
+        <div class="bottom-nav">
+            <div class="nav-item active" id="navFile" onclick="switchTab('file')">
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M14 2H6C4.9 2 4 2.9 4 4V20C4 21.1 4.9 22 6 22H18C19.1 22 20 21.1 20 20V8L14 2ZM18 20H6V4H13V9H18V20Z"/>
+                </svg>
+                <span>File</span>
+            </div>
+            <div class="nav-item" id="navSettings" onclick="switchTab('setting')">
+                <svg class="gear-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M19.14 12.94C19.18 12.64 19.2 12.33 19.2 12C19.2 11.68 19.18 11.36 19.13 11.06L21.16 9.48C21.34 9.34 21.39 9.07 21.28 8.87L19.36 5.55C19.24 5.33 18.99 5.26 18.74 5.33L16.42 6.21C15.92 5.86 15.38 5.59 14.8 5.39L14.46 2.95C14.43 2.69 14.21 2.5 13.95 2.5H10.05C9.79 2.5 9.57 2.69 9.54 2.95L9.2 5.39C8.62 5.59 8.08 5.86 7.58 6.21L5.26 5.33C5.04 5.26 4.76 5.33 4.64 5.55L2.72 8.87C2.61 9.07 2.66 9.34 2.84 9.48L4.87 11.06C4.82 11.36 4.8 11.67 4.8 12C4.8 12.33 4.82 12.64 4.87 12.94L2.84 14.52C2.66 14.66 2.61 14.93 2.72 15.13L4.64 18.45C4.76 18.67 5.01 18.74 5.26 18.67L7.58 17.79C8.08 18.14 8.62 18.41 9.2 18.61L9.54 21.05C9.57 21.31 9.79 21.5 10.05 21.5H13.95C14.21 21.5 14.43 21.31 14.46 21.05L14.8 18.61C15.38 18.41 15.92 18.14 16.42 17.79L18.74 18.67C18.99 18.74 19.24 18.67 19.36 18.45L21.28 15.13C21.39 14.93 21.34 14.66 21.16 14.52L19.14 12.94ZM12 15.5C10.07 15.5 8.5 13.93 8.5 12C8.5 10.07 10.07 8.5 12 8.5C13.93 8.5 15.5 10.07 15.5 12C15.5 13.93 13.93 15.5 12 15.5Z"/>
+                </svg>
+                <span>Cài đặt</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MÀN HÌNH CÀI ĐẶT ================= -->
+    <div class="settings-container" id="settingsContainer">
+        <div class="settings-header">Cài đặt</div>
+        <div class="settings-content">
+            <div class="setting-item"><span class="setting-label">DNS</span><label class="switch"><input type="checkbox" id="switchDNS"><span class="slider"></span></label></div>
+            <div class="setting-item"><span class="setting-label">Connect Files</span><label class="switch"><input type="checkbox" id="switchConnect"><span class="slider"></span></label></div>
+            <div class="setting-item"><span class="setting-label">Light / Dark</span><label class="switch"><input type="checkbox" id="switchTheme"><span class="slider"></span></label></div>
+            
+            <!-- Mục xóa LocalStorage mới -->
+            <div class="setting-item delete-item" onclick="handleDeleteLocalData()">
+                <span class="setting-label" style="color: #ff3b30;">🗑️ Xoá dữ liệu LocalStorage</span>
+                <span style="color: #ff3b30; font-weight: 600; font-size: 13px;">Reset</span>
+            </div>
+        </div>
+        <div class="bottom-nav">
+            <div class="nav-item" id="navFileSettings" onclick="switchTab('file')">
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M14 2H6C4.9 2 4 2.9 4 4V20C4 21.1 4.9 22 6 22H18C19.1 22 20 21.1 20 20V8L14 2ZM18 20H6V4H13V9H18V20Z"/>
+                </svg>
+                <span>File</span>
+            </div>
+            <div class="nav-item active" id="navSettingsSettings">
+                <svg class="gear-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M19.14 12.94C19.18 12.64 19.2 12.33 19.2 12C19.2 11.68 19.18 11.36 19.13 11.06L21.16 9.48C21.34 9.34 21.39 9.07 21.28 8.87L19.36 5.55C19.24 5.33 18.99 5.26 18.74 5.33L16.42 6.21C15.92 5.86 15.38 5.59 14.8 5.39L14.46 2.95C14.43 2.69 14.21 2.5 13.95 2.5H10.05C9.79 2.5 9.57 2.69 9.54 2.95L9.2 5.39C8.62 5.59 8.08 5.86 7.58 6.21L5.26 5.33C5.04 5.26 4.76 5.33 4.64 5.55L2.72 8.87C2.61 9.07 2.66 9.34 2.84 9.48L4.87 11.06C4.82 11.36 4.8 11.67 4.8 12C4.8 12.33 4.82 12.64 4.87 12.94L2.84 14.52C2.66 14.66 2.61 14.93 2.72 15.13L4.64 18.45C4.76 18.67 5.01 18.74 5.26 18.67L7.58 17.79C8.08 18.14 8.62 18.41 9.2 18.61L9.54 21.05C9.57 21.31 9.79 21.5 10.05 21.5H13.95C14.21 21.5 14.43 21.31 14.46 21.05L14.8 18.61C15.38 18.41 15.92 18.14 16.42 17.79L18.74 18.67C18.99 18.74 19.24 18.67 19.36 18.45L21.28 15.13C21.39 14.93 21.34 14.66 21.16 14.52L19.14 12.94ZM12 15.5C10.07 15.5 8.5 13.93 8.5 12C8.5 10.07 10.07 8.5 12 8.5C13.93 8.5 15.5 10.07 15.5 12C15.5 13.93 13.93 15.5 12 15.5Z"/>
+                </svg>
+                <span>Cài đặt</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // === LOGIC ĐIỀU KHOẢN LẦN ĐẦU ===
+    const tosOverlay = document.getElementById('tos-overlay');
+    const tosContent = document.getElementById('tosContent');
+    const tosAcceptBtn = document.getElementById('tosAcceptBtn');
+
+    // Lắng nghe cuộn điều khoản
+    tosContent.addEventListener('scroll', () => {
+        if (tosContent.scrollTop + tosContent.clientHeight >= tosContent.scrollHeight - 20) {
+            tosAcceptBtn.disabled = false;
+            tosAcceptBtn.classList.add('active');
+        } else {
+            tosAcceptBtn.disabled = true;
+            tosAcceptBtn.classList.remove('active');
+        }
+    });
+
+    // Nhấn nút Đồng ý
+    tosAcceptBtn.addEventListener('click', () => {
+        localStorage.setItem('mf_tos_accepted', 'true');
+        tosOverlay.style.display = 'none';
+        initSplashScreen();
+    });
+
+    // === HIỆU ỨNG SPLASH SCREEN (LOAD APP) ===
+    function initSplashScreen() {
+        const splash = document.getElementById('splash-screen');
+        const gear = document.querySelector('.splash-gear');
+        const text = document.getElementById('splash-text');
+
+        splash.classList.remove('hidden');
+        splash.classList.add('show');
+
+        setTimeout(() => { splash.classList.add('white-bg'); }, 2000);
+        setTimeout(() => { gear.classList.add('show-gear'); }, 3500);
+        setTimeout(() => {
+            gear.classList.add('spin');
+            text.innerText = 'loading cert';
+            setTimeout(() => { text.innerText = 'loading import file'; }, 3000);
+            setTimeout(() => { text.innerText = 'loading sign file'; }, 7000);
+            setTimeout(() => { splash.classList.add('hidden'); }, 10000);
+        }, 4500);
+    }
+
+    // === KIỂM TRA TRẠNG THÁI KHI MỞ WEB ===
+    document.addEventListener('DOMContentLoaded', function() {
+        const hasAccepted = localStorage.getItem('mf_tos_accepted');
+        if (hasAccepted === 'true') {
+            tosOverlay.style.display = 'none';
+            initSplashScreen(); 
+        } else {
+            tosOverlay.style.display = 'flex'; 
+        }
+    });
+
+    // === LOGIC XOÁ LOCALSTORAGE VÀ RESET APP ===
+    function handleDeleteLocalData() {
+        if (confirm("Bạn có chắc chắn muốn xóa toàn bộ dữ liệu đã lưu (kể cả danh sách file)? Hành động này sẽ yêu cầu bạn đồng ý điều khoản lại từ đầu.")) {
+            
+            // 1. Xóa sạch toàn bộ LocalStorage
+            localStorage.clear();
+            
+            // 2. Reset dữ liệu đang chạy trong RAM
+            filesData = [];
+            fileIdCounter = 0;
+            renderFiles();
+
+            // 3. Ẩn màn hình Setting
+            document.getElementById('settingsContainer').classList.remove('visible');
+            
+            // 4. Bật Splash Screen nền đen (2 giây)
+            const splash = document.getElementById('splash-screen');
+            const gear = document.querySelector('.splash-gear');
+            const text = document.getElementById('splash-text');
+            
+            splash.classList.remove('white-bg', 'hidden');
+            splash.classList.add('show');
+            gear.classList.remove('show-gear', 'spin');
+            text.style.opacity = 0;
+            text.innerText = 'Resetting data...';
+            
+            // 5. Sau 2 giây, ẩn splash và hiện điều khoản
+            setTimeout(() => {
+                splash.classList.add('hidden');
+                tosOverlay.style.display = 'flex';
+            }, 2000);
+        }
+    }
+
+    // === LOGIC CHÍNH CỦA APP (FILE & SETTING) ===
+    let filesData = [];
+    let fileIdCounter = 0;
+    let isSigning = false;
+    let currentFilter = 'all';
+
+    function switchTab(tab) {
+        const app = document.getElementById('appContainer');
+        const setting = document.getElementById('settingsContainer');
+        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+
+        if(tab === 'file') {
+            app.classList.remove('hidden'); setting.classList.remove('visible');
+            document.getElementById('navFile').classList.add('active');
+            document.getElementById('navFileSettings').classList.add('active');
+        } else {
+            app.classList.add('hidden'); setting.classList.add('visible');
+            document.getElementById('navSettings').classList.add('active');
+            document.getElementById('navSettingsSettings').classList.add('active');
+        }
+    }
+
+    document.getElementById('fileInput').addEventListener('change', (e) => {
+        const files = e.target.files;
+        for (let file of files) {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                filesData.push({ id: fileIdCounter++, name: file.name, size: formatSize(file.size), signed: false, dataUrl: ev.target.result });
+                renderFiles();
+            };
+            reader.readAsDataURL(file);
+        }
+        fileInput.value = '';
+    });
+
+    function filterFiles(filter, btn) {
+        currentFilter = filter;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderFiles();
+    }
+
+    function renderFiles() {
+        const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+        let filteredData = filesData;
+        if (currentFilter === 'signed') filteredData = filteredData.filter(f => f.signed);
+        else if (currentFilter === 'unsigned') filteredData = filteredData.filter(f => !f.signed);
+        if (searchTerm) filteredData = filteredData.filter(f => f.name.toLowerCase().includes(searchTerm));
+
+        const emptyState = document.getElementById('emptyState');
+        const fileList = document.getElementById('fileList');
+
+        if (filteredData.length === 0) { emptyState.style.display = 'flex'; fileList.style.display = 'none'; return; }
+        emptyState.style.display = 'none'; fileList.style.display = 'flex';
+        fileList.innerHTML = '';
+        
+        filteredData.forEach((f, index) => {
+            const realIndex = filesData.indexOf(f);
+            const div = document.createElement('div');
+            div.className = `file-item ${f.signed ? 'signed' : ''}`;
+            div.innerHTML = `
+                <div class="file-img">📄</div>
+                <div class="file-info">
+                    <div class="file-name">${f.name}</div>
+                    <div class="file-details">
+                        <span>${f.size}</span><span>•</span>
+                        <span class="file-status-badge ${f.signed ? 'signed' : ''}">Đã ký</span>
+                    </div>
+                </div>
+                <div class="file-actions" data-index="${realIndex}">
+                    <div class="action-row">
+                        <button class="action-btn sign" onclick="signFile(${realIndex})" ${f.signed ? 'disabled' : ''}>Sign</button>
+                        <button class="action-btn download" onclick="downloadFile(${realIndex})">Download</button>
+                        <button class="action-btn delete" onclick="deleteFile(${realIndex})">Delete</button>
+                    </div>
+                </div>
+            `;
+            div.addEventListener('click', (e) => {
+                if (e.target.closest('.file-actions') || e.target.closest('.file-status-badge')) return;
+                const currentlyExpanded = document.querySelector('.file-item.expanded');
+                if (currentlyExpanded && currentlyExpanded !== div) currentlyExpanded.classList.remove('expanded');
+                div.classList.toggle('expanded');
+            });
+            fileList.appendChild(div);
+        });
+        saveToStorage();
+    }
+
+    function deleteFile(index) { if (isSigning) return; filesData.splice(index, 1); renderFiles(); }
+    function downloadFile(index) {
+        const file = filesData[index]; if (!file) return;
+        const link = document.createElement('a'); link.href = file.dataUrl; link.download = file.name;
+        document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    }
+
+    async function signFile(index) {
+        if (isSigning) return;
+        const file = filesData[index]; if (!file || file.signed) return;
+        isSigning = true;
+        const fileItem = document.querySelectorAll('.file-item')[index];
+        const signBtn = fileItem.querySelector('.action-btn.sign');
+        signBtn.disabled = true; signBtn.innerText = 'Signing...';
+
+        const pContainer = document.getElementById('progressContainer');
+        const pBar = document.getElementById('progressBar');
+        const pText = document.getElementById('progressText');
+        pContainer.style.display = 'block'; pBar.style.width = '0%'; pText.innerText = '0%';
+        
+        await new Promise(resolve => {
+            let progress = 0;
+            const interval = setInterval(() => {
+                progress += Math.floor(Math.random() * 10) + 1;
+                if (progress >= 100) { progress = 100; clearInterval(interval); resolve(); }
+                pBar.style.width = progress + '%'; pText.innerText = progress + '%';
+            }, 150);
+        });
+
+        const extIndex = file.name.lastIndexOf('.');
+        const namePart = extIndex !== -1 ? file.name.substring(0, extIndex) : file.name;
+        const extPart = extIndex !== -1 ? file.name.substring(extIndex) : '';
+        file.name = namePart + '_signed' + extPart;
+        file.signed = true;
+
+        pContainer.style.display = 'none'; pBar.style.width = '0%'; isSigning = false; renderFiles();
+    }
+
+    function formatSize(bytes) {
+        if (bytes === 0) return '0 B';
+        const k = 1024; const sizes = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    function saveToStorage() {
+        try {
+            localStorage.setItem('mf_sign_files', JSON.stringify(filesData.map(f => ({ id: f.id, name: f.name, size: f.size, signed: f.signed, dataUrl: f.dataUrl }))));
+            localStorage.setItem('mf_sign_counter', fileIdCounter);
+        } catch (e) {}
+    }
+
+    function loadFromStorage() {
+        try {
+            const saved = localStorage.getItem('mf_sign_files');
+            if (saved) { filesData = JSON.parse(saved); fileIdCounter = parseInt(localStorage.getItem('mf_sign_counter')) || 0; renderFiles(); }
+        } catch (e) {}
+    }
+
+    document.getElementById('switchTheme').addEventListener('change', function() {
+        if(this.checked) document.body.style.backgroundColor = '#1c1c1e';
+        else document.body.style.backgroundColor = '#f2f2f7';
+    });
+
+    switchTab('file');
+    loadFromStorage(); 
+</script>
+</body>
+</html>
